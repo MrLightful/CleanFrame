@@ -385,6 +385,29 @@ try {
       }
     }
   });
+  await run('Home controls have exclusive focus', async () => {
+    await page();
+    for (const layout of ['dock', 'list', 'horizon']) for (const focus of ['glass', 'type', 'solid']) {
+      await look({ layout, focus }); await scene('home');
+      const previous = await call('where');
+      const before = await stored();
+      const along = layout === 'list' ? 'down' : 'right';
+      const reverse = layout === 'list' ? 'up' : 'left';
+      const out = layout === 'list' ? 'right' : 'up';
+      const back = layout === 'list' ? 'left' : 'down';
+      await nav(out, reverse, reverse, reverse, along, along);
+      const highlighted = await current.evaluate(() => {
+        const focus = ShoreQA.where();
+        const candidates = document.querySelectorAll('#home :is(.tile,.ph-row,.horizon-app):is(.is-focus,.is-sel), #home :is(.plate,.ph-plate:not(.ut-lens)):is(.on-focus,.on-sel), #home .horizon-focus:not([hidden]), #home .app-focus-name.is-on, #home .caption .full-name');
+        return { ...focus, appHighlights: [...candidates].filter(el => el.getClientRects().length).map(el => el.className) };
+      });
+      check(layout + '/' + focus + ' highlights Settings only',
+        highlighted.focusAction === 'util.settings' && highlighted.focusCount === 1 && !highlighted.appHighlights.length, highlighted);
+      await nav(back);
+      check(layout + '/' + focus + ' restores the previously focused app without saving',
+        (await call('where')).focusAction === previous.focusAction && same(await stored(), before));
+    }
+  });
   await run('Panel spacing geometry', async () => {
     await page();
     for (const width of [1920, 1280]) {
